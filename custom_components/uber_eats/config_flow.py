@@ -7,6 +7,12 @@ import aiohttp
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+)
 
 from .const import (
     DOMAIN,
@@ -15,11 +21,17 @@ from .const import (
     CONF_SESSION_ID,
     CONF_FULL_COOKIE,
     CONF_ACCOUNT_NAME,
+    CONF_SERVICE,
     CONF_TIME_ZONE,
-    ENDPOINT,
-    ENDPOINT_PAST_ORDERS,
-    ENDPOINT_GET_USER,
+    DEFAULT_SERVICE,
     HEADERS_TEMPLATE,
+    SERVICES,
+    endpoint_active_orders,
+    endpoint_get_user,
+    endpoint_past_orders,
+    normalize_service,
+    service_name,
+    service_site,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -124,7 +136,7 @@ def _get_locale_code(tz: str) -> str:
     return "us"
 
 
-async def _fetch_user_profile(full_cookie: str, time_zone: str) -> dict[str, str] | None:
+async def _fetch_user_profile(full_cookie: str, time_zone: str, service: str | None = None) -> dict[str, str] | None:
     """Fetch user profile from getUserV1 API.
     
     Returns dict with 'first_name' and 'last_name' on success, None on failure.
@@ -132,7 +144,7 @@ async def _fetch_user_profile(full_cookie: str, time_zone: str) -> dict[str, str
     try:
         async with aiohttp.ClientSession() as session:
             locale_code = _get_locale_code(time_zone)
-            url = f"{ENDPOINT_GET_USER}?localeCode={locale_code}"
+            url = f"{endpoint_get_user(service)}?localeCode={locale_code}"
             headers = HEADERS_TEMPLATE.copy()
             headers["Cookie"] = full_cookie
             
@@ -153,7 +165,7 @@ async def _fetch_user_profile(full_cookie: str, time_zone: str) -> dict[str, str
         return None
 
 
-async def _validate_credentials(hass, sid: str, session_id: str, time_zone: str) -> bool:
+async def _validate_credentials(hass, sid: str, session_id: str, time_zone: str, service: str | None = None) -> bool:
     """Validate credentials by making test API calls to both endpoints. Returns True if valid."""
     try:
         async with aiohttp.ClientSession() as session:
@@ -162,7 +174,7 @@ async def _validate_credentials(hass, sid: str, session_id: str, time_zone: str)
             headers["Cookie"] = f"sid={sid}; uev2.id.session={session_id}"
             
             # Test 1: getActiveOrdersV1
-            url_active = f"{ENDPOINT}?localeCode={locale_code}"
+            url_active = f"{endpoint_active_orders(service)}?localeCode={locale_code}"
             payload_active = {"orderUuid": None, "timezone": time_zone, "showAppUpsellIllustration": True}
             
             async with session.post(url_active, json=payload_active, headers=headers) as resp:
@@ -174,7 +186,7 @@ async def _validate_credentials(hass, sid: str, session_id: str, time_zone: str)
                     return False
             
             # Test 2: getPastOrdersV1
-            url_past = f"{ENDPOINT_PAST_ORDERS}?localeCode={locale_code}"
+            url_past = f"{endpoint_past_orders(service)}?localeCode={locale_code}"
             payload_past = {"lastWorkflowUUID": ""}
             
             async with session.post(url_past, json=payload_past, headers=headers) as resp:
@@ -202,6 +214,7 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input:
             cookie_string = user_input.get(CONF_COOKIE, "").strip()
             tz_selected = user_input.get(CONF_TIME_ZONE, ha_tz)
+            service = normalize_service(user_input.get(CONF_SERVICE))
 
             # Validate timezone
             if tz_selected != ha_tz:
@@ -219,24 +232,36 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         self.hass,
                         parsed["sid"],
                         parsed["session_id"],
-                        ha_tz
+                        ha_tz,
+                        service,
                     )
                     if not is_valid:
                         errors["base"] = "invalid_credentials"
                     else:
                         # Fetch user profile to get account name
-                        user_profile = await _fetch_user_profile(cookie_string, ha_tz)
+                        user_profile = await _fetch_user_profile(cookie_string, ha_tz, service)
                         if not user_profile:
                             errors["base"] = "invalid_credentials"
                         else:
                             first_name = user_profile.get("first_name", "")
                             last_name = user_profile.get("last_name", "")
-                            account_name = f"{first_name} {last_name}".strip() or "Uber Eats Account"
+                            account_name = (
+                                f"{first_name} {last_name}".strip()
+                                or f"{service_name(service)} Account"
+                            )
+                            # One person can have both an Uber Eats and a Postmates
+                            # account, so the entry title names the service.
+                            title = (
+                                account_name
+                                if service == DEFAULT_SERVICE
+                                else f"{account_name} ({service_name(service)})"
+                            )
                             
                             # Store parsed values and full cookie for APIs that need it
                             return self.async_create_entry(
-                                title=account_name,
+                                title=title,
                                 data={
+                                    CONF_SERVICE: service,
                                     CONF_SID: parsed["sid"],
                                     CONF_SESSION_ID: parsed["session_id"],
                                     CONF_FULL_COOKIE: cookie_string,
@@ -250,6 +275,18 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema(
             {
+                vol.Required(
+                    CONF_SERVICE,
+                    default=normalize_service((user_input or {}).get(CONF_SERVICE)),
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(value=key, label=info["name"])
+                            for key, info in SERVICES.items()
+                        ],
+                        mode=SelectSelectorMode.LIST,
+                    )
+                ),
                 vol.Required(CONF_TIME_ZONE, default=ha_tz): vol.In(TIME_ZONES),
                 vol.Required(CONF_COOKIE): str,
             }
@@ -281,7 +318,8 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     self.hass,
                     parsed["sid"],
                     parsed["session_id"],
-                    entry.data[CONF_TIME_ZONE]
+                    entry.data[CONF_TIME_ZONE],
+                    entry.data.get(CONF_SERVICE),
                 )
                 if is_valid:
                     return self.async_update_reload_and_abort(
@@ -302,7 +340,9 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }),
             errors=errors,
             description_placeholders={
-                "account_name": entry.data[CONF_ACCOUNT_NAME]
+                "account_name": entry.data[CONF_ACCOUNT_NAME],
+                "service_name": service_name(entry.data.get(CONF_SERVICE)),
+                "site": service_site(entry.data.get(CONF_SERVICE)),
             },
         )
 
@@ -332,7 +372,8 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     self.hass,
                     parsed["sid"],
                     parsed["session_id"],
-                    entry.data[CONF_TIME_ZONE]
+                    entry.data[CONF_TIME_ZONE],
+                    entry.data.get(CONF_SERVICE),
                 )
                 if is_valid:
                     return self.async_update_reload_and_abort(
@@ -353,6 +394,8 @@ class UberEatsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }),
             errors=errors,
             description_placeholders={
-                "account_name": entry.data[CONF_ACCOUNT_NAME]
+                "account_name": entry.data[CONF_ACCOUNT_NAME],
+                "service_name": service_name(entry.data.get(CONF_SERVICE)),
+                "site": service_site(entry.data.get(CONF_SERVICE)),
             },
         )

@@ -13,7 +13,17 @@ from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http import StaticPathConfig
 
 from .coordinator import UberEatsCoordinator
-from .const import DOMAIN, CONF_SID, CONF_SESSION_ID, CONF_FULL_COOKIE, CONF_ACCOUNT_NAME, CONF_TIME_ZONE
+from .const import (
+    DOMAIN,
+    CONF_SID,
+    CONF_SESSION_ID,
+    CONF_FULL_COOKIE,
+    CONF_ACCOUNT_NAME,
+    CONF_SERVICE,
+    CONF_TIME_ZONE,
+    normalize_service,
+    service_name,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -52,17 +62,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry.data[CONF_ACCOUNT_NAME],
             entry.data[CONF_TIME_ZONE],
             entry.data.get(CONF_FULL_COOKIE),
+            entry.data.get(CONF_SERVICE),
         )
         # Use async_config_entry_first_refresh to properly handle auth errors
         await coordinator.async_config_entry_first_refresh()
         hass.data[DOMAIN][entry.entry_id] = coordinator
 
-        # Create Uber Eats label if it doesn't exist
+        # Create the service's label (uber_eats or postmates) if it doesn't exist
         label_reg = lr.async_get(hass)
-        label_id = "uber_eats"
+        label_id = normalize_service(entry.data.get(CONF_SERVICE))
         if label_id not in label_reg.labels:
             label_reg.async_create(
-                name="Uber Eats",
+                name=service_name(label_id),
                 color="black",
                 icon="mdi:food"
             )

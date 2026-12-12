@@ -9,7 +9,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(entities)
     # Apply label to the binary sensor
     entity_reg = async_get_entity_reg(hass)
-    label_id = "uber_eats"
+    label_id = coordinator.service
     for entity in entities:
         entity_id = entity.entity_id
         if entity_id:
@@ -20,7 +20,7 @@ class UberEatsActiveOrder(BinarySensorEntity):
     def __init__(self, coordinator, account_name):
         self.coordinator = coordinator
         self._account_name = account_name.replace(" ", "_")
-        self._attr_unique_id = f"uber_eats_{self._account_name}_{self.translation_key}"
+        self._attr_unique_id = f"{coordinator.service}_{self._account_name}_{self.translation_key}"
 
     @property
     def available(self):
@@ -31,7 +31,7 @@ class UberEatsActiveOrder(BinarySensorEntity):
 
     @property
     def name(self):
-        return f"{self._account_name} Uber Eats {self.translation_key.replace('_', ' ').title()}"
+        return f"{self._account_name} {self.coordinator.service_name} {self.translation_key.replace('_', ' ').title()}"
 
     @property
     def is_on(self):

@@ -288,7 +288,7 @@ class UberEatsPanel extends HTMLElement {
         tts_enabled: false,
         tts_entity_id: "",
         tts_media_players: [],
-        tts_message_prefix: "Message from Uber Eats",
+        tts_message_prefix: "",
         tts_volume: 0.5,
         tts_media_player_volumes: {},
         tts_media_player_settings: {},
@@ -324,7 +324,7 @@ class UberEatsPanel extends HTMLElement {
         tts_enabled: settings.tts_enabled,
         tts_entity_id: settings.tts_entity_id || "",
         tts_media_players: Array.isArray(settings.tts_media_players) ? settings.tts_media_players : [],
-        tts_message_prefix: settings.tts_message_prefix || "Message from Uber Eats",
+        tts_message_prefix: settings.tts_message_prefix || "",
       };
       if (settings.tts_volume != null) payload.tts_volume = settings.tts_volume;
       if (settings.tts_media_player_volumes != null) payload.tts_media_player_volumes = settings.tts_media_player_volumes;
@@ -687,6 +687,24 @@ class UberEatsPanel extends HTMLElement {
           text-overflow: ellipsis;
         }
         
+        .card-account-overlay .account-service {
+          display: block;
+          margin-top: 2px;
+          font-size: 10px;
+          font-weight: 600;
+          letter-spacing: 0.4px;
+          text-transform: uppercase;
+          text-align: center;
+          color: #06C167;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .card-account-overlay .account-service.service-postmates {
+          color: #FFDF18;
+        }
+
         /* Card Info Section - Middle */
         .card-info {
           flex: 1;
@@ -2196,7 +2214,7 @@ class UberEatsPanel extends HTMLElement {
       <div class="empty-state">
         <div class="empty-icon">🍔</div>
         <h2>No Accounts Connected</h2>
-        <p>Connect your Uber Eats account to start tracking your orders in real-time.</p>
+        <p>Connect your Uber Eats or Postmates account to start tracking your orders in real-time.</p>
         <button class="btn btn-primary" id="add-account-empty-btn">Get Started</button>
       </div>
     `;
@@ -2254,6 +2272,7 @@ class UberEatsPanel extends HTMLElement {
             <div class="account-fallback" style="${userPic ? "display:none" : ""}">${accountInitial}</div>
             <div class="card-account-overlay">
               <span class="account-name">${esc(account.account_name)}</span>
+              ${account.service_name ? `<span class="account-service service-${esc(account.service)}">${esc(account.service_name)}</span>` : ""}
             </div>
           </div>
           <div class="card-info">
@@ -2327,6 +2346,7 @@ class UberEatsPanel extends HTMLElement {
             <div class="account-fallback" style="${userPic ? "display:none" : ""}">${accountInitial}</div>
             <div class="card-account-overlay">
               <span class="account-name">${esc(account.account_name)}</span>
+              ${account.service_name ? `<span class="account-service service-${esc(account.service)}">${esc(account.service_name)}</span>` : ""}
             </div>
           </div>
           <div class="card-info card-info-noorder">
@@ -2366,16 +2386,16 @@ class UberEatsPanel extends HTMLElement {
       
         <div class="instructions-content">
         <div class="instructions-header">
-          <h1>Add Uber Eats Account</h1>
-          <p>Follow these steps to connect your Uber Eats account</p>
+          <h1>Add Uber Eats or Postmates Account</h1>
+          <p>Follow these steps to connect an account. Uber Eats and Postmates are separate logins, so add each one you use.</p>
         </div>
         
         <div class="steps-container">
           <div class="step">
             <div class="step-number">1</div>
             <div class="step-content">
-              <h3>Open Uber Eats in your browser</h3>
-              <p>Go to <code>www.ubereats.com</code> and make sure you're logged in to your account.</p>
+              <h3>Open Uber Eats or Postmates in your browser</h3>
+              <p>Go to <code>www.ubereats.com</code> or <code>postmates.com</code> and make sure you're logged in to your account.</p>
             </div>
           </div>
           
@@ -2419,7 +2439,7 @@ class UberEatsPanel extends HTMLElement {
             <div class="step-number">6</div>
             <div class="step-content">
               <h3>Enter your account details</h3>
-              <p>Click "Continue" below to open the configuration form. Paste your cookie string and give your account a nickname (e.g., "Personal" or "Work").</p>
+              <p>Click "Continue" below to open the configuration form. Choose the service the cookie came from (Uber Eats or Postmates) and paste your cookie string.</p>
             </div>
           </div>
         </div>
@@ -2465,6 +2485,10 @@ class UberEatsPanel extends HTMLElement {
                   <span class="info-value">${acc.account_name}</span>
                 </div>
                 <div class="info-row">
+                  <span class="info-label">Service</span>
+                  <span class="info-value">${this._escapeHtml(acc.service_name || "Uber Eats")}</span>
+                </div>
+                <div class="info-row">
                   <span class="info-label">Time Zone</span>
                   <span class="info-value">${acc.time_zone}</span>
                 </div>
@@ -2501,7 +2525,7 @@ class UberEatsPanel extends HTMLElement {
       tts_enabled: false,
       tts_entity_id: "",
       tts_media_players: [],
-      tts_message_prefix: "Message from Uber Eats",
+      tts_message_prefix: "",
       tts_volume: 0.5,
       tts_media_player_volumes: {},
       tts_media_player_settings: {},
@@ -2518,7 +2542,8 @@ class UberEatsPanel extends HTMLElement {
     const ttsList = this._ttsEntities?.tts_entities || [];
     const mediaList = this._ttsEntities?.media_player_entities || [];
     const selectedMedia = Array.isArray(settings.tts_media_players) ? settings.tts_media_players : [];
-    const prefix = settings.tts_message_prefix || "Message from Uber Eats";
+    const defaultPrefix = `Message from ${acc.service_name || "Uber Eats"}`;
+    const prefix = settings.tts_message_prefix || defaultPrefix;
     const defaultVol = typeof settings.tts_volume === "number" ? settings.tts_volume : 0.5;
     const perPlayerVols = settings.tts_media_player_volumes || {};
     const ttsCache = settings.tts_cache !== false;
@@ -2656,7 +2681,7 @@ class UberEatsPanel extends HTMLElement {
             </div>
             <div class="tts-field ${enabled ? "" : "disabled"}">
               <label>Message Prefix</label>
-              <input type="text" id="tts-prefix-input" value="${esc(prefix)}" placeholder="Message from Uber Eats" data-entry-id="${acc.entry_id}" ${enabled ? "" : "disabled"} />
+              <input type="text" id="tts-prefix-input" value="${esc(prefix)}" placeholder="${esc(defaultPrefix)}" data-entry-id="${acc.entry_id}" ${enabled ? "" : "disabled"} />
             </div>
             <div class="tts-toggle-row">
               <label>Send interval updates (every N minutes)</label>
@@ -3160,7 +3185,7 @@ class UberEatsPanel extends HTMLElement {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
           const entryId = ttsPrefixInput.dataset.entryId;
-          const settings = { ...this._ttsSettings, tts_message_prefix: ttsPrefixInput.value || "Message from Uber Eats" };
+          const settings = { ...this._ttsSettings, tts_message_prefix: ttsPrefixInput.value || "" };
           this._saveTtsSettings(entryId, settings).then(() => this._render());
         }, 400);
       });

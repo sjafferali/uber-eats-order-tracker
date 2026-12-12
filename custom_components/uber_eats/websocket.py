@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntryState
 from .const import (
     DOMAIN,
     CONF_ACCOUNT_NAME,
+    CONF_SERVICE,
     CONF_TIME_ZONE,
     CONF_TTS_ENABLED,
     CONF_TTS_ENTITY_ID,
@@ -31,11 +32,24 @@ from .const import (
     CONF_DRIVER_NEARBY_AUTOMATION_ENABLED,
     CONF_DRIVER_NEARBY_AUTOMATION_ENTITY,
     CONF_DRIVER_NEARBY_DISTANCE_FEET,
-    DEFAULT_TTS_MESSAGE_PREFIX,
     DEFAULT_DRIVER_NEARBY_DISTANCE_FEET,
     DEFAULT_TTS_VOLUME,
     DEFAULT_TTS_INTERVAL_MINUTES,
+    default_tts_prefix,
+    normalize_service,
+    service_name,
+    service_site,
 )
+
+
+def _service_fields(entry) -> dict[str, str]:
+    """Describe which service (Uber Eats or Postmates) an entry belongs to."""
+    service = normalize_service(entry.data.get(CONF_SERVICE))
+    return {
+        "service": service,
+        "service_name": service_name(service),
+        "service_site": service_site(service),
+    }
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -106,6 +120,7 @@ async def websocket_get_accounts(
             accounts.append({
                 "entry_id": entry.entry_id,
                 "account_name": entry.data.get(CONF_ACCOUNT_NAME, "Unknown"),
+                **_service_fields(entry),
                 "time_zone": entry.data.get(CONF_TIME_ZONE, "UTC"),
                 "active": False,
                 "connection_status": "error" if entry.state == ConfigEntryState.SETUP_ERROR else connection_status,
@@ -169,6 +184,7 @@ async def websocket_get_accounts(
         accounts.append({
             "entry_id": entry.entry_id,
             "account_name": entry.data.get(CONF_ACCOUNT_NAME, "Unknown"),
+            **_service_fields(entry),
             "time_zone": entry.data.get(CONF_TIME_ZONE, "UTC"),
             "active": is_active,
             "connection_status": connection_status,
@@ -248,6 +264,7 @@ async def websocket_get_account_data(
         result = {
             "entry_id": entry_id,
             "account_name": entry.data.get(CONF_ACCOUNT_NAME, "Unknown"),
+            **_service_fields(entry),
             "time_zone": entry.data.get(CONF_TIME_ZONE, "UTC"),
             "active": False,
             "tracking_active": False,
@@ -312,6 +329,7 @@ async def websocket_get_account_data(
     result = {
         "entry_id": entry_id,
         "account_name": entry.data.get(CONF_ACCOUNT_NAME, "Unknown"),
+        **_service_fields(entry),
         "time_zone": entry.data.get(CONF_TIME_ZONE, "UTC"),
         "active": is_active,
         "tracking_active": tracking_active,
@@ -453,7 +471,7 @@ async def websocket_get_tts_settings(
         "tts_enabled": options.get(CONF_TTS_ENABLED, False),
         "tts_entity_id": options.get(CONF_TTS_ENTITY_ID, ""),
         "tts_media_players": options.get(CONF_TTS_MEDIA_PLAYERS, []),
-        "tts_message_prefix": options.get(CONF_TTS_MESSAGE_PREFIX, DEFAULT_TTS_MESSAGE_PREFIX),
+        "tts_message_prefix": options.get(CONF_TTS_MESSAGE_PREFIX) or default_tts_prefix(entry.data.get(CONF_SERVICE)),
         "tts_volume": float(options.get(CONF_TTS_VOLUME, DEFAULT_TTS_VOLUME)),
         "tts_media_player_volumes": options.get(CONF_TTS_MEDIA_PLAYER_VOLUMES, {}),
         "tts_media_player_settings": options.get(CONF_TTS_MEDIA_PLAYER_SETTINGS, {}),
@@ -508,7 +526,7 @@ async def websocket_update_tts_settings(
     options[CONF_TTS_MEDIA_PLAYERS] = [
         e for e in msg["tts_media_players"] if isinstance(e, str) and e.startswith("media_player.")
     ]
-    options[CONF_TTS_MESSAGE_PREFIX] = (msg["tts_message_prefix"] or "").strip() or DEFAULT_TTS_MESSAGE_PREFIX
+    options[CONF_TTS_MESSAGE_PREFIX] = (msg["tts_message_prefix"] or "").strip() or default_tts_prefix(entry.data.get(CONF_SERVICE))
     if "tts_volume" in msg and msg["tts_volume"] is not None:
         options[CONF_TTS_VOLUME] = max(0.0, min(1.0, float(msg["tts_volume"])))
     if "tts_media_player_volumes" in msg and msg["tts_media_player_volumes"] is not None:

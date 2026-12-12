@@ -39,8 +39,8 @@ class UberEatsDriverTracker(CoordinatorEntity, TrackerEntity):
         super().__init__(coordinator)
         self._account_name = account_name.replace(" ", "_")
         self._entry_id = entry_id
-        self._attr_unique_id = f"uber_eats_{self._account_name}_driver_tracker"
-        self._attr_name = f"{self._account_name} Uber Eats Order Tracker"
+        self._attr_unique_id = f"{coordinator.service}_{self._account_name}_driver_tracker"
+        self._attr_name = f"{self._account_name} {coordinator.service_name} Order Tracker"
 
     def _is_driver_tracking_active(self) -> bool:
         """Check if driver tracking should be active (order active AND driver assigned)."""
@@ -100,6 +100,7 @@ class UberEatsDriverTracker(CoordinatorEntity, TrackerEntity):
             "suburb": data.get("driver_location_suburb", "Unknown"),
             "full_address": data.get("driver_location_address", "Unknown"),
             "account_name": self._account_name,
+            "service": self.coordinator.service,
             "entry_id": self._entry_id,
         }
 

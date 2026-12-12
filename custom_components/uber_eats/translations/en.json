@@ -2,35 +2,37 @@
   "config": {
     "step": {
       "user": {
-        "title": "Uber Eats",
-        "description": "Connect your Uber Eats account. Your account name will be fetched automatically from your profile.",
+        "title": "Uber Eats / Postmates",
+        "description": "Connect an Uber Eats or Postmates account. Your account name will be fetched automatically from your profile.",
         "data": {
+          "service": "Service",
           "time_zone": "Time Zone",
           "cookie": "Cookie String"
         },
         "data_description": {
+          "service": "Uber Eats and Postmates are separate logins. Add one entry for each account you use.",
           "time_zone": "Must match Home Assistant's time zone.",
-          "cookie": "Full cookie string from ubereats.com. Open DevTools (F12) → Network tab → refresh page → click any request → copy 'Cookie' header value."
+          "cookie": "Full cookie string from the selected service's website (ubereats.com or postmates.com). Open DevTools (F12) → Network tab → refresh page → click any request → copy 'Cookie' header value."
         }
       },
       "reconfigure": {
-        "title": "Reconfigure Uber Eats",
-        "description": "Update cookie for account: {account_name}",
+        "title": "Reconfigure Account",
+        "description": "Update the {service_name} cookie for account: {account_name}. Copy it from {site}.",
         "data": {
           "cookie": "Cookie String"
         },
         "data_description": {
-          "cookie": "Full cookie string from ubereats.com. Open DevTools (F12) → Network tab → copy 'Cookie' header."
+          "cookie": "Full cookie string from this account's website. Open DevTools (F12) → Network tab → copy 'Cookie' header."
         }
       },
       "reauth_confirm": {
         "title": "Session Expired",
-        "description": "Your Uber Eats session has expired for account: {account_name}. Please provide a fresh cookie.",
+        "description": "Your {service_name} session has expired for account: {account_name}. Please provide a fresh cookie from {site}.",
         "data": {
           "cookie": "Cookie String"
         },
         "data_description": {
-          "cookie": "Full cookie string from ubereats.com. Open DevTools (F12) → Network tab → copy 'Cookie' header."
+          "cookie": "Full cookie string from this account's website. Open DevTools (F12) → Network tab → copy 'Cookie' header."
         }
       }
     },
@@ -41,12 +43,12 @@
     "error": {
       "entry_too_short": "Entry too short.",
       "cookie_too_short": "Cookie string is too short. Make sure you copied the entire cookie.",
-      "sid_not_found": "Could not find 'sid' in cookie string. Make sure you're logged in to ubereats.com.",
+      "sid_not_found": "Could not find 'sid' in cookie string. Make sure you're logged in to the selected service's website.",
       "invalid_sid": "Invalid SID format. The 'sid' cookie should start with 'QA.'",
-      "session_not_found": "Could not find 'uev2.id.session' in cookie string. Try refreshing ubereats.com and copying the cookie again.",
+      "session_not_found": "Could not find 'uev2.id.session' in cookie string. Try refreshing the site and copying the cookie again.",
       "invalid_session": "Invalid session format.",
       "invalid_time_zone": "Select your Home Assistant time zone.",
-      "invalid_credentials": "Unable to validate credentials. Cookie may be expired or invalid.",
+      "invalid_credentials": "Unable to validate credentials. Cookie may be expired, invalid, or from the other service's website.",
       "unknown_error": "An unexpected error occurred. Check logs for details."
     }
   }

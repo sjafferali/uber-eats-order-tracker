@@ -81,7 +81,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     async_add_entities(entities)
 
     entity_reg = async_get_entity_reg(hass)
-    label_id = "uber_eats"
+    label_id = coordinator.service
     for entity in entities:
         if entity.entity_id:
             entity_reg.async_update_entity(entity.entity_id, labels=[label_id])
@@ -120,7 +120,7 @@ class UberEatsEntity(SensorEntity):
     def __init__(self, coordinator, account_name: str) -> None:
         self.coordinator = coordinator
         self._account_name = account_name.replace(" ", "_")
-        self._attr_unique_id = f"uber_eats_{self._account_name}_{self.translation_key}"
+        self._attr_unique_id = f"{coordinator.service}_{self._account_name}_{self.translation_key}"
 
     @property
     def available(self) -> bool:
@@ -131,7 +131,7 @@ class UberEatsEntity(SensorEntity):
 
     @property
     def name(self) -> str:
-        return f"{self._account_name} Uber Eats {self.translation_key.replace('_', ' ').title()}"
+        return f"{self._account_name} {self.coordinator.service_name} {self.translation_key.replace('_', ' ').title()}"
 
 # ---------- Helper for native_value (count or "No active order") ----------
 def _order_count_state(coordinator) -> str:

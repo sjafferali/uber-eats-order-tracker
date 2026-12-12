@@ -12,10 +12,13 @@ from .const import (
     CONF_FULL_COOKIE,
     CONF_SESSION_ID,
     CONF_SID,
-    ENDPOINT,
-    ENDPOINT_PAST_ORDERS,
-    ENDPOINT_GET_USER,
     HEADERS_TEMPLATE,
+    default_tts_prefix,
+    endpoint_active_orders,
+    endpoint_get_user,
+    endpoint_past_orders,
+    normalize_service,
+    service_name,
     CONF_TTS_ENABLED,
     CONF_TTS_ENTITY_ID,
     CONF_TTS_MEDIA_PLAYERS,
@@ -31,7 +34,6 @@ from .const import (
     CONF_DRIVER_NEARBY_AUTOMATION_ENABLED,
     CONF_DRIVER_NEARBY_AUTOMATION_ENTITY,
     CONF_DRIVER_NEARBY_DISTANCE_FEET,
-    DEFAULT_TTS_MESSAGE_PREFIX,
     DEFAULT_DRIVER_NEARBY_DISTANCE_FEET,
     DEFAULT_TTS_VOLUME,
     DEFAULT_TTS_INTERVAL_MINUTES,
@@ -62,8 +64,10 @@ def _has_driver(driver_name):
 
 
 class UberEatsCoordinator(DataUpdateCoordinator):
-    def __init__(self, hass, entry_id, sid, session_id, account_name, time_zone, full_cookie=None):
+    def __init__(self, hass, entry_id, sid, session_id, account_name, time_zone, full_cookie=None, service=None):
         self.entry_id = entry_id
+        self.service = normalize_service(service)
+        self.service_name = service_name(self.service)
         self.sid = sid
         self.session_id = session_id  # Renamed from uuid
         self.account_name = account_name
@@ -82,7 +86,7 @@ class UberEatsCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
-            name=f"Uber Eats Orders - {account_name}",
+            name=f"{self.service_name} Orders - {account_name}",
             update_interval=timedelta(seconds=15),
         )
 
@@ -183,7 +187,7 @@ class UberEatsCoordinator(DataUpdateCoordinator):
 
         async with aiohttp.ClientSession() as session:
             locale_code = self._get_locale_code(self.time_zone)
-            url = f"{ENDPOINT}?localeCode={locale_code}"
+            url = f"{endpoint_active_orders(self.service)}?localeCode={locale_code}"
             headers = HEADERS_TEMPLATE.copy()
             headers["Cookie"] = self._build_cookie_header()
             payload = {"orderUuid": None, "timezone": self.time_zone, "showAppUpsellIllustration": True}
@@ -538,14 +542,14 @@ class UberEatsCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("Background past orders refresh failed: %s", e)
 
     async def fetch_past_orders(self):
-        """Fetch all past orders from the Uber Eats API (paginated), filtered to current year.
+        """Fetch all past orders from the service API (paginated), filtered to current year.
         
         Returns dict with:
           - orders: list of order dicts (current year only)
           - statistics: computed stats for current year
         """
         locale = self._get_locale_code(self.time_zone)
-        url = f"{ENDPOINT_PAST_ORDERS}?localeCode={locale}"
+        url = f"{endpoint_past_orders(self.service)}?localeCode={locale}"
         headers = dict(HEADERS_TEMPLATE)
         headers["Cookie"] = self._build_cookie_header()
 
@@ -664,7 +668,7 @@ class UberEatsCoordinator(DataUpdateCoordinator):
         return {"orders": all_orders, "statistics": statistics}
 
     async def fetch_user_profile(self):
-        """Fetch user profile from the Uber Eats API.
+        """Fetch user profile from the service API.
         
         Returns dict with:
           - picture_url: user's profile picture URL
@@ -672,7 +676,7 @@ class UberEatsCoordinator(DataUpdateCoordinator):
           - last_name: user's last name
         """
         locale = self._get_locale_code(self.time_zone)
-        url = f"{ENDPOINT_GET_USER}?localeCode={locale}"
+        url = f"{endpoint_get_user(self.service)}?localeCode={locale}"
         headers = dict(HEADERS_TEMPLATE)
         headers["Cookie"] = self._build_cookie_header()
 
@@ -865,7 +869,7 @@ class UberEatsCoordinator(DataUpdateCoordinator):
             return
         tts_entity = options.get(CONF_TTS_ENTITY_ID, "").strip()
         media_players = options.get(CONF_TTS_MEDIA_PLAYERS, [])
-        prefix = options.get(CONF_TTS_MESSAGE_PREFIX, DEFAULT_TTS_MESSAGE_PREFIX) or DEFAULT_TTS_MESSAGE_PREFIX
+        prefix = options.get(CONF_TTS_MESSAGE_PREFIX) or default_tts_prefix(self.service)
         volume = float(options.get(CONF_TTS_VOLUME, DEFAULT_TTS_VOLUME))
         per_player_volumes = options.get(CONF_TTS_MEDIA_PLAYER_VOLUMES, {})
         per_player_settings = options.get(CONF_TTS_MEDIA_PLAYER_SETTINGS, {})
